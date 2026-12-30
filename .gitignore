@@ -1,0 +1,14 @@
+# macOS / Windows
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Xcode & Swift
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+build.log
+*.ipa
+*.dSYM.zip
+*.dSYM

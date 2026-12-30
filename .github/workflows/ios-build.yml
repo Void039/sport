@@ -1,0 +1,28 @@
+# 在苹果电脑上编译 iOS 应用并跑内核测试。没有 Mac 时可用它确认工程能否编译。
+name: iOS build
+on:
+  push:
+    paths: ["app/**", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 工具版本
+        run: xcodebuild -version && swift --version
+      - name: 内核测试
+        working-directory: app/SportKernel
+        run: swift test
+      - name: 编译应用（模拟器，不签名）
+        working-directory: app/SportApp
+        run: |
+          set -o pipefail
+          xcodebuild -project SportApp.xcodeproj -scheme SportApp -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tee build.log | grep -E "error:|warning:|BUILD" || (tail -60 build.log; exit 1)
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: 保留编译日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: build-log, path: app/SportApp/build.log, if-no-files-found: ignore }
