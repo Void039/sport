@@ -1,4 +1,4 @@
-// v1.7 文档一致性与设计反例。运行 node docs/06-设计规则复算.mjs。
+// v1.8 文档一致性与设计反例。运行 node docs/06-设计规则复算.mjs。
 // 无外部依赖。只读本地文件，不模拟相机、写盘、同步、声学延迟或实际测量精度。
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -7,6 +7,7 @@ const read = file => readFileSync(new URL(file, import.meta.url), 'utf8').replac
 const prd = read('01-PRD-功能需求与清单矩阵.md')
 const spec = read('02-技术架构与核心算法规范.md')
 const plan = read('06-验收计划与评审跟踪.md')
+const android = read('10-安卓版补充设计.md')
 const historic = read('./archive/v1.3/02-技术架构与核心算法规范.md')
 const near = (x, y, delta = 1e-9) => assert.ok(Math.abs(x - y) <= delta, [x, y].join(' != '))
 const ids = text => (text.match(/\bF\d+\.\d+[a-z]?\b/g) ?? []).sort()
@@ -38,7 +39,7 @@ assert.match(plan, /R5-B1 推进段相位分支/)
 assert.equal((plan.match(/^\| R6-B\d/gm) ?? []).length, 3)
 assert.equal((plan.match(/^\| R7-B\d/gm) ?? []).length, 3)
 // 当前文档之间的相对链接必须指向存在的文件，锚点必须存在。归档与历史报告不检查。
-for (const [name, text] of [['../README.md', read('../README.md')], ['01-PRD-功能需求与清单矩阵.md', prd], ['02-技术架构与核心算法规范.md', spec], ['06-验收计划与评审跟踪.md', plan], ['08-第六轮设计评审报告.md', read('08-第六轮设计评审报告.md')], ['09-第七轮设计评审报告.md', read('09-第七轮设计评审报告.md')]]) {
+for (const [name, text] of [['../README.md', read('../README.md')], ['01-PRD-功能需求与清单矩阵.md', prd], ['02-技术架构与核心算法规范.md', spec], ['06-验收计划与评审跟踪.md', plan], ['10-安卓版补充设计.md', android], ['08-第六轮设计评审报告.md', read('08-第六轮设计评审报告.md')], ['09-第七轮设计评审报告.md', read('09-第七轮设计评审报告.md')]]) {
   const base = new URL(name, import.meta.url)
   for (const [, link] of text.matchAll(/\]\((\.{1,2}\/[^)\s]+)\)/g)) {
     const [path, anchor] = link.split('#'), url = new URL(path, base)
@@ -53,6 +54,34 @@ assert.ok(budget.reduce((s, x) => s + x, 0) <= 300, '延迟预算 ' + budget)
 const tailFrames = +spec.match(/粗终点后 (\d+) 帧/)[1]
 assert.ok(spec.includes('以上合计 ' + budget.reduce((s, x) => s + x, 0) + ' ms'))
 assert.ok(budget[0] >= Math.ceil((tailFrames + 1) * 1000 / 60), '尾部等待')
+// v1.8 安卓版补充设计：16 项 P0 逐项对应，V0–V7 齐全，分档和偏离清单存在，其他文档都指向它。
+{
+  const p0 = rows.filter(r => r.split('|')[4].replaceAll('*', '').trim() === 'P0').map(r => r.split('|')[1].replaceAll('*', '').trim()).sort()
+  assert.deepEqual([...android.matchAll(/^\| (F\d+\.\d+[a-z]?) /gm)].map(m => m[1]).sort(), p0)
+  assert.deepEqual([...android.matchAll(/^\| V(\d) /gm)].map(m => +m[1]), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual([...android.matchAll(/^\| U(\d) /gm)].map(m => +m[1]), [1, 2, 3, 4])
+  assert.deepEqual([...android.matchAll(/^\| 第 (\d) 包 /gm)].map(m => +m[1]), [1, 2, 3, 4])
+  // 3 米外可读：字高取观看距离的 1/200。
+  near(3000 / 200, 15)
+  assert.match(android, /数字字高不小于 15 mm/)
+  for (const tier of ['相机 C-A', '相机 C-B', '相机 C-C', '相机 C-D', '高速 H-240', '高速 H-120', '高速 H-0', '音频 A-LL', '音频 A-STD']) assert.ok(android.includes('| ' + tier + ' |'), tier)
+  for (const id of ['probe', 'kernel', 'budget', 'map', 'deviation', 'verify', 'uiverify', 'builds', 'ui', 'authentic']) assert.ok(android.includes('id="' + id + '"'), id)
+  for (const [name, text] of [['PRD', prd], ['技术规范', spec], ['验收计划', plan], ['README', read('../README.md')]]) assert.ok(text.includes('10-安卓版补充设计.md'), name + ' 未指向安卓版补充设计')
+  // 安卓延迟预算：逐行相加不超过 300 ms，合计与正文一致。尾部取 N 帧到网格点后还要等一帧源画面，最坏 N+2 帧。
+  const rowsMs = [...android.slice(android.indexOf('| 环节 | 上限 |'), android.indexOf('以上合计 ')).matchAll(/\| (\d+) ms \|/g)].map(m => +m[1])
+  const total = rowsMs.reduce((s, x) => s + x, 0)
+  assert.equal(rowsMs.length, 5)
+  assert.ok(total <= 300 && android.includes('以上合计 ' + total + ' ms'), '安卓延迟预算 ' + rowsMs)
+  assert.ok(android.includes('余量只有 ' + (300 - total) + ' ms'), '安卓延迟余量')
+  assert.ok(rowsMs[0] >= Math.ceil((tailFrames + 2) * 1000 / 60), '安卓尾部等待')
+  // 帧间隔抖动上限：0.2 ms 在 1 m/s 时相当于 0.2 mm 位移噪声。
+  near(1.0 * 0.2e-3, 0.2e-3)
+  assert.match(android, /帧间隔标准差 ≤0\.2 ms/)
+  // 逐行曝光示例：读出 16 ms、每秒 500 行、共 1080 行，速度比例偏差约 0.7%。
+  near(0.016 * 500 / 1080, 0.0074, 1e-4)
+  assert.match(android, /约 0\.7%/)
+  console.log('安卓版：16 项 P0 对应、V0–V7、U1–U4、四个安装包、九个档位和偏离清单齐全，延迟预算合计 ' + total + ' ms。')
+}
 assert.match(prd, /工程回归[\s\S]*小范围内部测试/)
 assert.equal((plan.match(/^\| R[34]-B\d/gm) ?? []).length, 7)
 assert.deepEqual([...plan.matchAll(/^\| E(\d{2}) /gm)].map(m => +m[1]), Array.from({ length: 12 }, (_, i) => i + 1))

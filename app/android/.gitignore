@@ -1,0 +1,16 @@
+# 构建产物和本机配置
+.gradle/
+build/
+local.properties
+.kotlin/
+.idea/
+*.iml
+captures/
+*.apk
+*.aab
+# 签名密钥不进仓库，见 keystore/README.md
+*.jks
+*.keystore
+keystore/*.base64.txt
+# 构建流程文件的本机副本。生效的那一份在仓库根目录的 .github/workflows/ 下
+ci/android-build.yml
